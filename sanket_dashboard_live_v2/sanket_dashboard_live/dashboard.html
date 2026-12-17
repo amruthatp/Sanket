@@ -1,0 +1,670 @@
+<title>SANKET Command Centre</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@600&display=swap">
+<style>
+/* LAYOUT CONCEPT: a night-watch operations room. One screen of instruments: a signal topology in the middle,
+   the emergency log beside it, instruments below. Amber = the LoRa lifeline (identity colour), teal = Wi-Fi voice,
+   red = emergency. Square HUD corners, mono data, glow only on live signal. */
+:root{
+  --ink:#05070a; --deck:#090e13; --panel:#0c131a; --panel2:#101a23; --line:#1a2a37; --line-hi:#2b4256;
+  --text:#d5e1eb; --dim:#8196a8; --faint:#4b5e6e;
+  --amber:#ffb224; --amber-soft:rgba(255,178,36,.14); --amber-glow:rgba(255,178,36,.45);
+  --teal:#34e0c0; --teal-soft:rgba(52,224,192,.12); --teal-glow:rgba(52,224,192,.4);
+  --yellow:#f2d14b; --red:#ff4d4d; --red-soft:rgba(255,77,77,.14); --red-glow:rgba(255,77,77,.5);
+  --f-display:'Chakra Petch','Arial Narrow',sans-serif;
+  --f-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --f-mono:'IBM Plex Mono','Consolas',ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--ink)}
+body{margin:0;background:var(--ink);color:var(--text);font:14px/1.5 var(--f-body);
+  padding-block:0 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  min-height:100vh;position:relative;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+   radial-gradient(1200px 600px at 70% -10%,rgba(255,178,36,.07),transparent 60%),
+   radial-gradient(900px 500px at 0% 30%,rgba(52,224,192,.05),transparent 60%),
+   linear-gradient(var(--line) 1px,transparent 1px) 0 0/48px 48px,
+   linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/48px 48px;
+  opacity:.5;mask-image:radial-gradient(ellipse at 50% 20%,#000 30%,transparent 85%);-webkit-mask-image:radial-gradient(ellipse at 50% 20%,#000 30%,transparent 85%)}
+body::after{content:"";position:fixed;left:0;right:0;top:0;height:140px;z-index:50;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(255,178,36,.035),transparent);animation:sweep 9s linear infinite}
+@keyframes sweep{from{transform:translateY(-160px)}to{transform:translateY(100vh)}}
+.wrap{position:relative;z-index:1;max-width:1480px;margin:0 auto}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;gap:20px;padding:18px 0 14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}
+.mark{width:46px;height:46px;flex:none;filter:drop-shadow(0 0 8px var(--amber-glow))}
+.mark .arc{fill:none;stroke:var(--amber);stroke-width:2.4;stroke-linecap:round;transform-origin:23px 34px;animation:arc 2.8s ease-in-out infinite}
+.mark .arc:nth-child(2){animation-delay:.25s}.mark .arc:nth-child(3){animation-delay:.5s}
+@keyframes arc{0%,100%{opacity:.25}40%{opacity:1}}
+.word{font:700 30px/1 var(--f-display);letter-spacing:.32em;color:#fff;text-shadow:0 0 18px var(--amber-glow)}
+.word small{display:block;font:600 13px/1 'Noto Sans Devanagari',var(--f-display);letter-spacing:.1em;color:var(--amber);margin-top:6px;text-shadow:none}
+.sub{font:500 11px/1.4 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);max-width:340px}
+.clocks{margin-left:auto;display:flex;gap:22px;font:500 12px var(--f-mono);color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+.clocks b{display:block;font:500 20px/1.1 var(--f-mono);color:var(--text);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+
+/* ---------- state banner ---------- */
+.banner{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2.6fr);gap:12px;margin-bottom:12px}
+.state{position:relative;border:1px solid var(--line-hi);background:var(--panel);padding:14px 18px;display:flex;align-items:center;gap:16px;min-width:0;overflow:hidden;transition:border-color .4s,box-shadow .4s,background .4s}
+.state .lamp{width:16px;height:16px;border-radius:50%;background:var(--teal);box-shadow:0 0 14px var(--teal-glow);flex:none;animation:pulse 2.2s ease-in-out infinite}
+.state h2{margin:0;font:700 22px/1.1 var(--f-display);letter-spacing:.12em;text-transform:uppercase}
+.state p{margin:2px 0 0;color:var(--dim);font-size:12.5px}
+body[data-mode="FALLBACK"] .state{border-color:var(--amber);box-shadow:0 0 28px var(--amber-soft) inset,0 0 18px var(--amber-soft)}
+body[data-mode="FALLBACK"] .lamp{background:var(--amber);box-shadow:0 0 14px var(--amber-glow)}
+body[data-mode="DEGRADED"] .lamp{background:var(--yellow);box-shadow:0 0 14px rgba(242,209,75,.5)}
+body[data-mode="EMERGENCY"] .state{border-color:var(--red);background:linear-gradient(90deg,var(--red-soft),var(--panel));box-shadow:0 0 34px var(--red-soft) inset,0 0 22px var(--red-soft);animation:alarm 1.1s ease-in-out infinite}
+body[data-mode="EMERGENCY"] .lamp{background:var(--red);box-shadow:0 0 18px var(--red-glow);animation-duration:.7s}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.6}}
+@keyframes alarm{0%,100%{box-shadow:0 0 34px var(--red-soft) inset,0 0 10px var(--red-soft)}50%{box-shadow:0 0 50px rgba(255,77,77,.28) inset,0 0 28px rgba(255,77,77,.3)}}
+.brief{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);background:var(--panel)}
+.brief div{padding:12px 16px;border-left:1px solid var(--line);min-width:0}
+.brief div:first-child{border-left:0}
+.brief span{display:block;font:500 10.5px var(--f-mono);letter-spacing:.2em;color:var(--amber);margin-bottom:3px}
+.brief strong{font:600 13.5px/1.35 var(--f-body);color:var(--text)}
+
+/* ---------- simulation dock ---------- */
+.dock{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px dashed var(--line-hi);padding:10px 14px;margin-bottom:14px;background:rgba(12,19,26,.7)}
+.dock .tag{font:500 10.5px var(--f-mono);letter-spacing:.18em;color:var(--yellow);text-transform:uppercase;margin-right:6px}
+.dock button{background:transparent;border:1px solid var(--line-hi);padding:6px 12px;font:500 11.5px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;color:var(--dim);transition:all .15s}
+.dock button:hover{border-color:var(--amber);color:var(--amber);box-shadow:0 0 12px var(--amber-soft)}
+.dock button[aria-pressed="true"]{border-color:var(--amber);color:#000;background:var(--amber);box-shadow:0 0 16px var(--amber-glow)}
+.dock .sep{width:1px;height:20px;background:var(--line-hi);margin:0 4px}
+
+/* ---------- grid + panels ---------- */
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.c12{grid-column:span 12}.c8{grid-column:span 8}.c7{grid-column:span 7}.c6{grid-column:span 6}.c5{grid-column:span 5}.c4{grid-column:span 4}.c3{grid-column:span 3}
+.panel{position:relative;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);padding:16px 18px 18px;min-width:0}
+.panel::before,.panel::after{content:"";position:absolute;width:12px;height:12px;border:1.5px solid var(--amber);pointer-events:none;opacity:.85}
+.panel::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.panel::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.ph{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.ph h3{margin:0;font:600 13px var(--f-display);letter-spacing:.2em;text-transform:uppercase;color:#fff}
+.ph .why{font:400 12px var(--f-body);color:var(--dim);flex:1 1 220px;min-width:0}
+.src{font:500 9.5px var(--f-mono);letter-spacing:.14em;padding:2px 6px;border:1px solid;text-transform:uppercase;white-space:nowrap}
+.src.sim{color:var(--yellow);border-color:rgba(242,209,75,.5)}
+.src.log{color:var(--teal);border-color:rgba(52,224,192,.5)}
+.src.tbd{color:var(--faint);border-color:var(--line-hi)}
+.lab{font:500 10.5px var(--f-mono);letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+.num{font:500 26px/1 var(--f-mono);font-variant-numeric:tabular-nums;color:#fff}
+.num small{font-size:12px;color:var(--dim);margin-left:3px}
+
+/* ---------- topology ---------- */
+.topo{position:relative}
+.topo svg{width:100%;height:auto;display:block;overflow:visible}
+.t-node{fill:var(--deck);stroke:var(--line-hi);stroke-width:1.5}
+.t-txt{font:500 11px var(--f-mono);fill:var(--dim);letter-spacing:.12em;text-transform:uppercase}
+.t-big{font:700 15px var(--f-display);fill:#fff;letter-spacing:.2em}
+.wf{fill:none;stroke:var(--teal);stroke-width:1.8;opacity:.8;transition:stroke .4s}
+body[data-link="WEAK"] .wf{stroke:var(--yellow);stroke-dasharray:7 9;animation:dash 1s linear infinite}
+body[data-link="LOST"] .wf{stroke:var(--red);stroke-dasharray:2 12;opacity:.45}
+@keyframes dash{to{stroke-dashoffset:-32}}
+.wf-dot{fill:var(--teal);filter:drop-shadow(0 0 5px var(--teal))}
+body[data-link="WEAK"] .wf-dot{fill:var(--yellow);opacity:.45}
+body[data-link="LOST"] .wf-dot{display:none}
+.lora{fill:none;stroke:var(--amber);stroke-width:1.5;stroke-dasharray:3 7;opacity:.4;transition:all .4s}
+body[data-fallback="on"] .lora{opacity:1;stroke-width:2.4;stroke-dasharray:none;filter:drop-shadow(0 0 7px var(--amber))}
+.ring{fill:none;stroke:var(--amber);stroke-width:1;opacity:0;transform-box:fill-box;transform-origin:center;animation:ring 4.5s ease-out infinite}
+.ring.r2{animation-delay:1.5s}.ring.r3{animation-delay:3s}
+@keyframes ring{0%{transform:scale(.5);opacity:.5}100%{transform:scale(2.6);opacity:0}}
+.lostmark{opacity:0;transition:opacity .3s}
+body[data-link="LOST"] .lostmark{opacity:1}
+.comet{fill:var(--amber);filter:drop-shadow(0 0 9px var(--amber))}
+.comet.red{fill:var(--red);filter:drop-shadow(0 0 9px var(--red))}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px;font:500 11px var(--f-mono);color:var(--dim);letter-spacing:.08em}
+.legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.node-flash{animation:nflash 1.2s ease-out}
+@keyframes nflash{0%{stroke:var(--red);stroke-width:5}100%{stroke:var(--line-hi);stroke-width:1.5}}
+
+/* ---------- feed ---------- */
+.feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:430px;overflow:auto}
+.ev{border:1px solid var(--line);background:rgba(5,7,10,.5);padding:10px 12px;position:relative;animation:evin .45s ease-out}
+@keyframes evin{from{transform:translateX(14px);border-color:var(--amber)}to{transform:none}}
+.ev.crit{border-color:rgba(255,77,77,.55)}
+.ev .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ev time{font:400 11px var(--f-mono);color:var(--faint)}
+.chip{font:600 10.5px var(--f-mono);letter-spacing:.1em;padding:1px 7px;border:1px solid var(--line-hi);color:var(--dim)}
+.chip.A{color:var(--teal);border-color:rgba(52,224,192,.5)}.chip.B{color:var(--amber);border-color:rgba(255,178,36,.5)}
+.ev .what{font:700 17px var(--f-display);letter-spacing:.1em;color:#fff}
+.ev.crit .what{color:var(--red);text-shadow:0 0 12px var(--red-glow)}
+.ev .meta{font-size:12px;color:var(--dim);margin-top:2px}
+.steps{display:flex;gap:4px;margin-top:8px}
+.steps span{flex:1;font:500 9.5px var(--f-mono);letter-spacing:.1em;text-align:center;padding:3px 0;border:1px solid var(--line);color:var(--faint);text-transform:uppercase;transition:all .25s}
+.steps span.on{color:var(--amber);border-color:var(--amber);box-shadow:0 0 10px var(--amber-soft)}
+.steps span.ok{color:var(--teal);border-color:var(--teal);background:var(--teal-soft)}
+.steps span.bad{color:var(--red);border-color:var(--red);background:var(--red-soft)}
+.empty{color:var(--faint);font:400 12px var(--f-mono);padding:20px 0;text-align:center}
+
+/* ---------- link health ---------- */
+.pill{display:inline-flex;align-items:center;gap:8px;font:700 24px var(--f-display);letter-spacing:.14em;padding:6px 14px;border:1px solid var(--teal);color:var(--teal);box-shadow:0 0 18px var(--teal-soft);transition:all .4s}
+body[data-link="WEAK"] .pill{color:var(--yellow);border-color:var(--yellow);box-shadow:0 0 18px rgba(242,209,75,.15)}
+body[data-link="LOST"] .pill{color:var(--red);border-color:var(--red);box-shadow:0 0 18px var(--red-soft)}
+.hb{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin:10px 0 4px}
+.hb i{height:18px;background:var(--teal);box-shadow:0 0 6px var(--teal-soft);transition:background .3s}
+.hb i.m{background:#1a2a37;box-shadow:none}
+body[data-link="WEAK"] .hb i:not(.m){background:var(--yellow)}
+body[data-link="LOST"] .hb i:not(.m){background:var(--red)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin-top:12px;font-size:13px}
+.kv dt{color:var(--dim)}.kv dd{margin:0;font:500 13px var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+.armed{display:flex;align-items:center;gap:8px;margin-top:12px;padding:8px 10px;border:1px solid var(--amber);color:var(--amber);font:500 11.5px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;background:var(--amber-soft)}
+.armed i{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber);animation:pulse 1.6s infinite}
+canvas{display:block;width:100%}
+
+/* ---------- voice ---------- */
+.wavebox{position:relative;border:1px solid var(--line);background:#04060a;margin-bottom:8px}
+.wavebox .cap{position:absolute;left:8px;top:6px;font:500 10px var(--f-mono);letter-spacing:.16em;text-transform:uppercase}
+.wavebox.raw .cap{color:#ff8a5c}.wavebox.enh .cap{color:var(--teal)}
+.wavebox .tr{position:absolute;right:8px;top:6px;font:500 10px var(--f-mono);color:var(--dim)}
+.nolive{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,7,10,.78);font:600 13px var(--f-display);letter-spacing:.2em;color:var(--red);text-transform:uppercase;text-align:center;padding:8px}
+body[data-link="LOST"] .nolive{display:flex}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.metrics div{border:1px solid var(--line);padding:8px 10px;min-width:0}
+.metrics .num{font-size:20px;margin-top:4px}
+.listen{display:inline-flex;margin-left:auto;border:1px solid var(--line-hi)}
+.listen button{background:none;border:0;padding:4px 10px;font:500 10.5px var(--f-mono);letter-spacing:.12em;color:var(--dim);cursor:pointer;text-transform:uppercase}
+.listen button[aria-pressed="true"]{background:var(--teal);color:#000}
+
+/* ---------- keyword ---------- */
+.kwtop{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ringg{position:relative;width:118px;height:118px;flex:none}
+.ringg svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringg circle{fill:none;stroke-width:7}
+.ringg .bg{stroke:var(--line)}
+.ringg .fg{stroke:var(--amber);stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:289;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 5px var(--amber-glow))}
+.ringg b{position:absolute;inset:0;display:grid;place-items:center;font:500 22px var(--f-mono);color:#fff}
+.bigword{font:700 40px/1 var(--f-display);letter-spacing:.12em;color:#fff;text-shadow:0 0 20px var(--amber-glow)}
+.bigword.flick{animation:flick .5s steps(2,end)}
+@keyframes flick{0%{opacity:.2}30%{opacity:1}50%{opacity:.3}100%{opacity:1}}
+.acc{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px}
+.acc li{display:grid;grid-template-columns:70px 1fr 42px;gap:10px;align-items:center;font:500 11.5px var(--f-mono);letter-spacing:.06em}
+.acc .bar{height:8px;background:#0a1117;border:1px solid var(--line);position:relative}
+.acc .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--teal);box-shadow:0 0 8px var(--teal-soft)}
+.acc .bar i.low{background:var(--yellow)}
+.acc li.hit{color:var(--amber)}.acc li.hit .bar{border-color:var(--amber)}
+.acc em{font-style:normal;color:var(--dim);text-align:right}
+
+/* ---------- security terminal ---------- */
+.term{background:#04070a;border:1px solid var(--line);padding:10px 12px;font:400 11.5px/1.6 var(--f-mono);min-height:168px;max-height:168px;overflow:auto;color:var(--dim)}
+.term .atk{color:#ff8a5c}.term .rej{color:var(--red)}.term .okk{color:var(--teal)}
+.btn{background:transparent;border:1px solid var(--amber);color:var(--amber);padding:7px 14px;font:600 11.5px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .15s}
+.btn:hover{background:var(--amber);color:#000;box-shadow:0 0 18px var(--amber-glow)}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}
+.tri div{border:1px solid var(--line);padding:6px 8px}
+
+/* ---------- gauge ---------- */
+.gauge{position:relative;width:min(190px,100%);margin:4px auto 0}
+.gauge svg{width:100%;display:block}
+.gauge .t{fill:none;stroke:var(--line);stroke-width:12}
+.gauge .v{fill:none;stroke:var(--amber);stroke-width:12;stroke-linecap:butt;filter:drop-shadow(0 0 6px var(--amber-glow));transition:stroke-dashoffset .8s}
+.gauge .mid{position:absolute;left:0;right:0;bottom:6px;text-align:center}
+
+/* ---------- nodes / evidence ---------- */
+.nodes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ncard{border:1px solid var(--line);padding:12px 14px;min-width:0;background:rgba(5,7,10,.4)}
+.ncard h4{margin:0 0 8px;font:700 18px var(--f-display);letter-spacing:.16em;color:#fff;display:flex;align-items:center;gap:10px}
+.ncard h4 i{width:9px;height:9px;border-radius:50%;background:var(--teal);box-shadow:0 0 10px var(--teal)}
+.ncard ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:12.5px}
+.ncard li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--line);padding-bottom:4px}
+.ncard li span:first-child{color:var(--dim)}.ncard li span:last-child{font:500 12px var(--f-mono);text-align:right}
+.good{color:var(--teal)}.warn{color:var(--yellow)}.bad{color:var(--red)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.tile{border:1px solid var(--line);padding:10px 12px;min-width:0}
+.tile .num{margin:6px 0 4px}
+.tile p{margin:0;font-size:11.5px;color:var(--dim)}
+.tbl{width:100%;border-collapse:collapse;font:400 12px var(--f-mono)}
+.tbl th{font-weight:500;color:var(--dim);text-align:left;padding:5px 8px;border-bottom:1px solid var(--line-hi);letter-spacing:.1em;text-transform:uppercase;font-size:10.5px}
+.tbl td{padding:5px 8px;border-bottom:1px dotted var(--line);color:var(--faint)}
+.scroll{overflow-x:auto}
+.foot{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;color:var(--dim);font-size:12px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.foot code{font:400 11.5px var(--f-mono);color:var(--amber)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,30px);background:var(--amber);color:#000;font:600 12px var(--f-mono);letter-spacing:.1em;padding:8px 16px;opacity:0;transition:all .3s;z-index:90;pointer-events:none;text-transform:uppercase}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:1100px){.c8,.c7,.c6,.c5,.c4,.c3{grid-column:span 12}.banner{grid-template-columns:1fr}.clocks{margin-left:0}}
+@media (max-width:640px){.brief{grid-template-columns:1fr}.brief div{border-left:0;border-top:1px solid var(--line)}.brief div:first-child{border-top:0}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.nodes,.foot{grid-template-columns:1fr}.tiles{grid-template-columns:1fr}.word{font-size:24px}.acc li{grid-template-columns:62px 1fr 38px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+
+<body data-link="GOOD" data-mode="NORMAL" data-fallback="off">
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="36" r="3.2" fill="#ffb224"/><path class="arc" d="M14 28a13 13 0 0 1 18 0"/><path class="arc" d="M8.5 22.5a21 21 0 0 1 29 0"/><path class="arc" d="M3 17a29 29 0 0 1 40 0"/></svg>
+    <div class="word">SANKET<small>संकेत · SIGNAL</small></div>
+  </div>
+  <div class="sub">Adaptive noise cancellation for secure speech communication<br>AEGIS two-node emergency link</div>
+  <div class="clocks"><div>IST<b id="ckIST">--:--:--</b></div><div>UTC<b id="ckUTC">--:--:--</b></div><div>Session<b id="ckUp">00:00:00</b></div></div>
+</header>
+
+<section class="banner" aria-label="Overall status">
+  <div class="state"><span class="lamp"></span><div><h2 id="modeTitle">All links nominal</h2><p id="modeSub">Wi-Fi voice live · LoRa emergency channel armed</p></div></div>
+  <div class="brief">
+    <div><span>PROBLEM</span><strong>Voice links fail when it matters: noise, distance, dropped Wi-Fi.</strong></div>
+    <div><span>RESPONSE</span><strong>AI cleans the voice; emergency words become a 24-byte encrypted LoRa code.</strong></div>
+    <div><span>PROOF</span><strong>Every alert is acknowledged by the receiver and logged below.</strong></div>
+  </div>
+</section>
+
+<div class="dock" role="group" aria-label="Simulation controls">
+  <span class="tag">Simulation · placeholder data</span>
+  <button data-sc="normal" aria-pressed="true">Normal</button>
+  <button data-sc="weak" aria-pressed="false">Wi-Fi weak</button>
+  <button data-sc="lost" aria-pressed="false">Wi-Fi lost</button>
+  <span class="sep"></span>
+  <button data-sc="keyword" aria-pressed="false">Keyword</button>
+  <button data-sc="sos" aria-pressed="false">SOS switch</button>
+  <button data-sc="fall" aria-pressed="false">Fall</button>
+  <button data-sc="fail" aria-pressed="false">No ACK</button>
+  <span class="sep"></span>
+  <button data-sc="auto" aria-pressed="false">Auto demo</button>
+</div>
+
+<main class="grid">
+
+  <!-- TOPOLOGY -->
+  <section class="panel c8">
+    <div class="ph"><h3>Signal topology</h3><span class="why">Two paths between the nodes. Wi-Fi carries cleaned voice. LoRa is always armed and takes over for alerts when Wi-Fi drops.</span><span class="src sim">Simulated</span></div>
+    <div class="topo">
+      <svg viewBox="0 0 920 390" role="img" aria-label="Node A and Node B linked by Wi-Fi through the laptop relay and directly by LoRa">
+        <defs>
+          <path id="pAR" d="M150 232 C 250 170 330 132 404 120"/>
+          <path id="pRB" d="M516 120 C 590 132 670 170 770 232"/>
+          <path id="pBR" d="M770 246 C 676 190 596 148 516 134"/>
+          <path id="pRA" d="M404 134 C 332 148 252 190 150 246"/>
+          <path id="pLAB" d="M146 284 C 300 368 620 368 774 284"/>
+          <path id="pLBA" d="M774 292 C 620 380 300 380 146 292"/>
+        </defs>
+        <g id="rings"><circle class="ring" cx="120" cy="260" r="40"/><circle class="ring r2" cx="120" cy="260" r="40"/><circle class="ring r3" cx="120" cy="260" r="40"/>
+        <circle class="ring" cx="800" cy="260" r="40"/><circle class="ring r2" cx="800" cy="260" r="40"/><circle class="ring r3" cx="800" cy="260" r="40"/></g>
+        <use href="#pAR" class="wf"/><use href="#pRB" class="wf"/><use href="#pBR" class="wf" style="opacity:.5"/><use href="#pRA" class="wf" style="opacity:.5"/>
+        <use href="#pLAB" class="lora"/>
+        <g class="wfdots">
+          <circle class="wf-dot" r="3.5"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#pAR"/></animateMotion></circle>
+          <circle class="wf-dot" r="3.5"><animateMotion dur="2.2s" begin="1.1s" repeatCount="indefinite"><mpath href="#pAR"/></animateMotion></circle>
+          <circle class="wf-dot" r="3.5"><animateMotion dur="2.2s" begin=".5s" repeatCount="indefinite"><mpath href="#pRB"/></animateMotion></circle>
+          <circle class="wf-dot" r="3.5"><animateMotion dur="2.2s" begin="1.6s" repeatCount="indefinite"><mpath href="#pRB"/></animateMotion></circle>
+          <circle class="wf-dot" r="3" style="opacity:.6"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#pBR"/></animateMotion></circle>
+          <circle class="wf-dot" r="3" style="opacity:.6"><animateMotion dur="3s" begin="1.5s" repeatCount="indefinite"><mpath href="#pRA"/></animateMotion></circle>
+        </g>
+        <g id="burstLayer"></g>
+
+        <g id="nodeA"><circle class="t-node" cx="120" cy="260" r="38"/><circle cx="120" cy="260" r="6" fill="#34e0c0"/><text class="t-big" x="120" y="322" text-anchor="middle">NODE A</text><text class="t-txt" x="120" y="338" text-anchor="middle">mic · LoRa · MPU6050</text></g>
+        <g id="nodeB"><circle class="t-node" cx="800" cy="260" r="38"/><circle cx="800" cy="260" r="6" fill="#ffb224"/><text class="t-big" x="800" y="322" text-anchor="middle">NODE B</text><text class="t-txt" x="800" y="338" text-anchor="middle">mic · LoRa · speaker</text></g>
+        <g><rect class="t-node" x="404" y="64" width="112" height="72" rx="2"/><path d="M416 100h14l6-14 8 28 8-34 8 22 6-2h14" fill="none" stroke="#34e0c0" stroke-width="1.8"/><text class="t-big" x="460" y="52" text-anchor="middle">LAPTOP RELAY</text><text class="t-txt" x="460" y="152" text-anchor="middle" style="font-size:10px">AI · keywords · gate</text></g>
+
+        <text class="t-txt" x="250" y="156" fill="#34e0c0" style="fill:#34e0c0" transform="rotate(-15 250 156)">Wi-Fi · UDP voice 16 kHz</text>
+        <text class="t-txt" x="460" y="378" text-anchor="middle" style="fill:#ffb224">LoRa 433 MHz · AES-128-GCM · ACK + 4 retries</text>
+        <g class="lostmark"><text x="330" y="196" style="font:700 15px 'Chakra Petch';fill:#ff4d4d;letter-spacing:.2em" text-anchor="middle">✕ WI-FI LOST</text><text x="590" y="196" style="font:700 15px 'Chakra Petch';fill:#ff4d4d;letter-spacing:.2em" text-anchor="middle">✕ NO VOICE</text></g>
+      </svg>
+      <div class="legend"><span><i style="border-color:#34e0c0"></i>Wi-Fi voice (AI-cleaned)</span><span><i style="border-color:#ffb224;border-top-style:dashed"></i>LoRa emergency codes</span><span><i style="border-color:#ff4d4d"></i>Alert in flight</span></div>
+    </div>
+  </section>
+
+  <!-- EMERGENCY FEED -->
+  <section class="panel c4">
+    <div class="ph"><h3>Emergency log</h3><span class="why">Each alert: queued, transmitted, then acknowledged or failed. Nothing is shown as delivered without an ACK.</span><span class="src sim">Simulated</span></div>
+    <ul class="feed" id="feed"><li class="empty">No alerts yet. Use the simulation controls above.</li></ul>
+  </section>
+
+  <!-- LINK HEALTH -->
+  <section class="panel c4">
+    <div class="ph"><h3>Link health</h3><span class="why">Same rule as the firmware: last 20 heartbeats, 250 ms apart.</span><span class="src sim">Simulated</span></div>
+    <div class="pill" id="linkPill">GOOD</div>
+    <div class="hb" id="hb" aria-label="Heartbeat window"></div>
+    <div class="lab">GOOD ≥ 90 % · WEAK ≥ 50 % · else LOST</div>
+    <dl class="kv">
+      <dt>Heartbeats received</dt><dd id="hbPct">100 %</dd>
+      <dt>Voice path</dt><dd id="voicePath" class="good">Wi-Fi AI relay</dd>
+      <dt>Fallback</dt><dd id="fbState">standby</dd>
+      <dt>LoRa signal (last RX)</dt><dd id="rssiV">−70 dBm</dd>
+      <dt>LoRa chip</dt><dd class="good">0x12 · RX mode</dd>
+    </dl>
+    <div class="armed"><i></i>LoRa emergency channel armed in every state</div>
+    <canvas id="spark" height="56" style="margin-top:14px" aria-label="Wi-Fi signal history"></canvas>
+  </section>
+
+  <!-- VOICE AI -->
+  <section class="panel c8">
+    <div class="ph"><h3>Voice AI</h3><span class="why">What the microphone hears versus what the other node plays. The measured suppression figure comes from the recording analysis, not from this animation.</span><span class="src sim">Simulated</span>
+      <div class="listen" role="group" aria-label="Which signal the receiver plays"><button aria-pressed="false" id="lsRaw">Raw</button><button aria-pressed="true" id="lsEnh">Enhanced</button></div></div>
+    <div class="wavebox raw"><span class="cap">Node mic · raw</span><span class="tr" id="rawDb">−11 dB</span><canvas id="cvRaw" height="84"></canvas><div class="nolive">No live voice · LoRa codes only</div></div>
+    <div class="wavebox enh"><span class="cap">After AI · played at receiver</span><span class="tr" id="enhDb">−22 dB</span><canvas id="cvEnh" height="84"></canvas><div class="nolive">No live voice · LoRa codes only</div></div>
+    <div class="metrics">
+      <div><span class="lab">Noise reduction</span><div class="num" id="mNR">14.2<small>dB</small></div></div>
+      <div><span class="lab">Speech gate</span><div class="num" id="mGate" style="font-size:18px">OPEN</div></div>
+      <div><span class="lab">Model delay</span><div class="num">0.8<small>s</small></div></div>
+      <div><span class="lab">Input clipping</span><div class="num good">0.0<small>%</small></div></div>
+    </div>
+  </section>
+
+  <!-- KEYWORDS -->
+  <section class="panel c5">
+    <div class="ph"><h3>Keyword spotter</h3><span class="why">Only words the model was trained on can trigger an alert. Bars show offline accuracy per word.</span><span class="src log">Accuracy: measured</span></div>
+    <div class="kwtop">
+      <div class="ringg"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="46"/><circle class="fg" id="kwRing" cx="50" cy="50" r="46"/></svg><b id="kwConf">—</b></div>
+      <div><div class="lab">Last detection</div><div class="bigword" id="kwWord">LISTENING</div><div class="lab" style="margin-top:6px">Send threshold 0.85 · 3 s cooldown</div></div>
+    </div>
+    <ul class="acc" id="acc"></ul>
+    <div class="lab" style="margin-top:10px">Not trained: DANGER, EMERGENCY. 16 recorded clips per word, one speaker.</div>
+  </section>
+
+  <!-- SECURITY -->
+  <section class="panel c4">
+    <div class="ph"><h3>Link security</h3><span class="why">AES-128-GCM with counters. A copied packet is refused.</span><span class="src sim">Simulated</span></div>
+    <div class="tri"><div><span class="lab">Authentic</span><div class="num" id="sAuth">1,984</div></div><div><span class="lab">Forged</span><div class="num bad" id="sForged">0</div></div><div><span class="lab">Replays</span><div class="num bad" id="sReplay">0</div></div></div>
+    <div class="term" id="term" aria-live="polite">$ link secure · waiting</div>
+    <p style="margin:10px 0 0"><button class="btn" id="btnAtk">Replay attack demo</button></p>
+  </section>
+
+  <!-- AIRTIME -->
+  <section class="panel c3">
+    <div class="ph"><h3>Airtime budget</h3><span class="why">1 % duty-cycle limit.</span><span class="src sim">Simulated</span></div>
+    <div class="gauge"><svg viewBox="0 0 200 118"><path class="t" d="M20 108 A80 80 0 0 1 180 108"/><path class="v" id="gv" d="M20 108 A80 80 0 0 1 180 108" stroke-dasharray="251.3" stroke-dashoffset="251.3"/></svg>
+      <div class="mid"><div class="num" id="gNum">0.31<small>%</small></div><div class="lab">of 1.00 % · last hour</div></div></div>
+    <p class="lab" style="margin:14px 0 0;text-align:center">One alert ≈ 206 ms on air</p>
+  </section>
+
+  <!-- NODES -->
+  <section class="panel c6">
+    <div class="ph"><h3>Node status</h3><span class="why">Hardware health at a glance.</span><span class="src sim">Simulated</span></div>
+    <div class="nodes">
+      <div class="ncard"><h4><i></i>NODE A</h4><ul>
+        <li><span>Role</span><span>Wi-Fi access point</span></li><li><span>Wi-Fi link</span><span class="good" id="nAlink">GOOD</span></li>
+        <li><span>LoRa radio</span><span class="good" id="nAlora">0x12 OK</span></li><li><span>Fall sensor</span><span class="good" id="nAfall">MPU6050 OK</span></li>
+        <li><span>Battery</span><span id="nAbat" class="src tbd">Not instrumented</span></li><li><span>Last heard</span><span id="nAheard">0 s ago</span></li></ul></div>
+      <div class="ncard"><h4><i style="background:#ffb224;box-shadow:0 0 10px #ffb224"></i>NODE B</h4><ul>
+        <li><span>Role</span><span>Wi-Fi client</span></li><li><span>Wi-Fi link</span><span class="good" id="nBlink">GOOD</span></li>
+        <li><span>LoRa radio</span><span class="good" id="nBlora">0x12 OK</span></li><li><span>Fall sensor</span><span class="warn" id="nBfall">not fitted</span></li>
+        <li><span>Battery</span><span id="nBbat" class="src tbd">Not instrumented</span></li><li><span>Last heard</span><span id="nBheard">0 s ago</span></li></ul></div>
+    </div>
+  </section>
+
+  <!-- EVIDENCE -->
+  <section class="panel c6">
+    <div class="ph"><h3>Test evidence</h3><span class="why">Figures for the project report. Tags show where each number comes from.</span></div>
+    <div class="tiles">
+      <div class="tile"><span class="lab">Keyword alerts acked first try</span><div class="num">5 / 5</div><p>HELP ×3, CANCEL, MEDIC · 29 Nov serial log <span class="src log">Log</span></p></div>
+      <div class="tile"><span class="lab">Time to ACK</span><div class="num">475–500<small>ms</small></div><p>Same log, 206 ms packet on air <span class="src log">Log</span></p></div>
+      <div class="tile"><span class="lab">Alerts this session</span><div class="num" id="evCount">0</div><p>Delivered <b id="evOk">0</b> · failed <b id="evBad">0</b> <span class="src sim">Sim</span></p></div>
+    </div>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Range test</th><th>LoRa RSSI</th><th>Delivered</th><th>Wi-Fi loss</th></tr></thead>
+      <tbody><tr><td>10 m, indoors</td><td>—</td><td>—</td><td>—</td></tr><tr><td>50 m, line of sight</td><td>—</td><td>—</td><td>—</td></tr><tr><td>150 m, line of sight</td><td>—</td><td>—</td><td>—</td></tr><tr><td>Through walls</td><td>—</td><td>—</td><td>—</td></tr></tbody></table></div>
+    <p style="margin:12px 0 0"><button class="btn" id="btnCsv">Copy alert log as CSV</button> <span class="src tbd" style="margin-left:8px">Range rows: to be measured</span></p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div><b style="color:#fff;font-family:var(--f-display);letter-spacing:.16em">PLACEHOLDER DATA.</b> Everything tagged <span class="src sim">Sim</span> is generated in the page for the prototype. Items tagged <span class="src log">Log</span> are copied from real test output. Items tagged <span class="src tbd">TBD</span> are not measured yet.</div>
+  <div>Live mode: run <code>dash_bridge.py</code> and open <code>http://localhost:8765</code>; the page then shows real relay and ESP32 events. Voice waveforms stay illustrative. Manual calls: <code>SANKET_UI.setLink('GOOD'|'WEAK'|'LOST')</code>, <code>SANKET_UI.pushEvent({node,type,word,conf})</code>, <code>SANKET_UI.showDetection(word,conf)</code>. The simulator uses the same functions.</div>
+</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var body=document.body;
+var state={link:'GOOD',emerg:null,fbTimer:null,fbOn:false,events:[],ok:0,bad:0,airtime:0.31,auth:1984,forged:0,replay:0,t0:Date.now(),lastBeat:{A:Date.now(),B:Date.now()}};
+var pad=function(n){return (n<10?'0':'')+n};
+function toast(t){var e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){e.classList.remove('on')},1800)}
+
+/* clocks */
+function tick(){var d=new Date();
+  var u=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+':'+pad(d.getUTCSeconds());
+  var i=new Date(d.getTime()+19800000);
+  $('#ckUTC').textContent=u;
+  $('#ckIST').textContent=pad(i.getUTCHours())+':'+pad(i.getUTCMinutes())+':'+pad(i.getUTCSeconds());
+  var s=Math.floor((Date.now()-state.t0)/1000);
+  $('#ckUp').textContent=pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
+  var a=Math.floor((Date.now()-state.lastBeat.A)/1000),b=Math.floor((Date.now()-state.lastBeat.B)/1000);
+  $('#nAheard').textContent=(state.link==='LOST'?'LoRa only · ':'')+a+' s ago';
+  $('#nBheard').textContent=(state.link==='LOST'?'LoRa only · ':'')+b+' s ago';
+}
+setInterval(tick,1000);tick();
+
+/* heartbeat window */
+var hbEl=$('#hb'),hbCells=[],hbData=[];
+for(var i=0;i<20;i++){var c=document.createElement('i');hbEl.appendChild(c);hbCells.push(c);hbData.push(1)}
+function hbProb(){return state.link==='GOOD'?0.985:state.link==='WEAK'?0.68:0.1}
+function hbStep(){hbData.shift();hbData.push(Math.random()<hbProb()?1:0);
+  var got=hbData.reduce(function(a,b){return a+b},0);
+  hbCells.forEach(function(c,k){c.className=hbData[k]?'':'m'});
+  $('#hbPct').textContent=Math.round(got/20*100)+' %';
+  if(hbData[19]&&!body.hasAttribute('data-live')){state.lastBeat.A=Date.now();state.lastBeat.B=Date.now()}
+}
+setInterval(hbStep,250);
+
+/* mode + link */
+var MODES={
+ NORMAL:['All links nominal','Wi-Fi voice live · LoRa emergency channel armed'],
+ DEGRADED:['Wi-Fi weak','Counting to fallback · LoRa emergency channel armed'],
+ FALLBACK:['LoRa fallback active','Voice unavailable · alerts and keywords still delivered over LoRa'],
+ EMERGENCY:['Emergency alert','Alert in progress · waiting for receiver acknowledgement']
+};
+function applyMode(){
+  var m=state.emerg?'EMERGENCY':state.fbOn?'FALLBACK':state.link!=='GOOD'?'DEGRADED':'NORMAL';
+  body.setAttribute('data-mode',m);
+  $('#modeTitle').textContent=(state.emerg?state.emerg+' · ':'')+MODES[m][0];
+  $('#modeSub').textContent=MODES[m][1];
+  var vp=$('#voicePath');
+  if(state.link==='GOOD'){vp.textContent='Wi-Fi AI relay';vp.className='good'}
+  else if(state.link==='WEAK'){vp.textContent='Wi-Fi (degraded)';vp.className='warn'}
+  else{vp.textContent='none';vp.className='bad'}
+  $('#fbState').textContent=state.fbOn?'ACTIVE':state.link!=='GOOD'?'arming…':'standby';
+  $('#fbState').className=state.fbOn?'warn':'';
+}
+function setLink(s){
+  state.link=s;body.setAttribute('data-link',s);
+  $('#linkPill').textContent=s;
+  if(!body.hasAttribute('data-live')){$('#nAlink').textContent=s;$('#nBlink').textContent=s;
+  $('#nAlink').className=$('#nBlink').className=s==='GOOD'?'good':s==='WEAK'?'warn':'bad';}
+  clearTimeout(state.fbTimer);
+  if(s==='GOOD'){state.fbOn=false;body.setAttribute('data-fallback','off')}
+  else{state.fbTimer=setTimeout(function(){state.fbOn=true;body.setAttribute('data-fallback','on');applyMode();
+      logLine('fallback','Wi-Fi '+s+' for 4 s → LoRa fallback ACTIVE')},reduce?0:4000)}
+  var meter=$('#mGate');meter.textContent=s==='LOST'?'CLOSED':'OPEN';meter.style.color=s==='LOST'?'var(--red)':'';
+  applyMode();
+}
+function logLine(k,t){var term=$('#term');var d=document.createElement('div');d.textContent=pad(new Date().getHours())+':'+pad(new Date().getMinutes())+' ['+k+'] '+t;term.appendChild(d);term.scrollTop=term.scrollHeight}
+
+/* LoRa comet */
+function burst(from,to,red){
+  var layer=$('#burstLayer'),NS='http://www.w3.org/2000/svg';
+  var c=document.createElementNS(NS,'circle');c.setAttribute('r',6);c.setAttribute('class','comet'+(red?' red':''));
+  var m=document.createElementNS(NS,'animateMotion');m.setAttribute('dur','1.1s');m.setAttribute('fill','freeze');m.setAttribute('begin','indefinite');
+  var p=document.createElementNS(NS,'mpath');p.setAttributeNS('http://www.w3.org/1999/xlink','href',from==='A'?'#pLAB':'#pLBA');p.setAttribute('href',from==='A'?'#pLAB':'#pLBA');
+  m.appendChild(p);c.appendChild(m);layer.appendChild(c);
+  try{m.beginElement()}catch(e){}
+  setTimeout(function(){if(c.parentNode)c.parentNode.removeChild(c);
+    var tn=$(to==='A'?'#nodeA circle':'#nodeB circle');if(tn){tn.classList.remove('node-flash');void tn.getBoundingClientRect();tn.classList.add('node-flash')}},1150);
+}
+
+/* events */
+var evSeq=0;
+function pushEvent(e){
+  e=e||{};var node=e.node||'A',type=e.type||'KEYWORD',word=e.word||type,crit=type!=='STATUS'&&word!=='CANCEL'&&word!=='OK';
+  var other=node==='A'?'B':'A',fail=!!e.fail,t0=Date.now();
+  var first=$('#feed .empty');if(first)first.remove();
+  var li=document.createElement('li');li.className='ev'+(crit?' crit':'');
+  var src=type==='KEYWORD'?'voice keyword · confidence '+(e.conf||0.93).toFixed(2):type==='SOS'?'physical SOS switch':type==='FALL'?'fall detector (MPU6050)':'link status';
+  var d=new Date();
+  var stages=type==='FALL'?['Cancel window','Queued','Transmit','ACK']:['Detected','Queued','Transmit','ACK'];
+  li.innerHTML='<div class="row"><time>'+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+'</time><span class="chip '+node+'">NODE '+node+'</span><span class="what">'+word+'</span></div>'
+   +'<div class="meta">'+src+' → Node '+other+'</div><div class="steps">'+stages.map(function(s){return '<span>'+s+'</span>'}).join('')+'</div><div class="meta" data-r></div>';
+  var feed=$('#feed');feed.insertBefore(li,feed.firstChild);
+  while(feed.children.length>8)feed.removeChild(feed.lastChild);
+  var sp=$$('.steps span',li),res=$('[data-r]',li);
+  function on(k){sp.forEach(function(s,j){if(j<k)s.className='ok';else if(j===k)s.className='on';else s.className=''})}
+  var rec={time:d.toISOString(),node:node,type:type,word:word,source:src,result:'pending',ms:0,attempts:0};state.events.unshift(rec);
+  if(crit){state.emerg=type+' '+word;applyMode()}
+  var step=reduce?0:1;
+  on(0);
+  setTimeout(function(){on(1)},type==='FALL'?(reduce?0:1800):500*step);
+  var base=type==='FALL'?(reduce?0:2200):900*step;
+  setTimeout(function(){on(2);burst(node,other,crit);res.textContent='attempt 1/4 transmitted, waiting for ACK…'},base);
+  if(!fail){
+    var ms=e.ms||(470+Math.round(Math.random()*60));
+    setTimeout(function(){sp.forEach(function(s){s.className='ok'});res.innerHTML='<span class="good">Acknowledged by Node '+other+'</span> · '+(e.attempts||1)+' attempt'+((e.attempts||1)>1?'s':'')+' · '+ms+' ms';
+      rec.result='ACK';rec.ms=ms;rec.attempts=e.attempts||1;state.ok++;state.airtime+=0.006;afterEvent();
+      if(!body.hasAttribute('data-live')){state.auth++;$('#sAuth').textContent=state.auth.toLocaleString('en-US');}
+      if(crit)setTimeout(function(){state.emerg=null;applyMode()},reduce?0:6000)},base+(reduce?0:1200));
+  }else{
+    var k=1;(function retry(){k++;if(k<=4){setTimeout(function(){burst(node,other,true);res.textContent='attempt '+k+'/4 transmitted, no ACK yet…';retry()},reduce?0:1400)}
+      else setTimeout(function(){sp[3].className='bad';sp[3].textContent='Failed';res.innerHTML='<span class="bad">FAILED</span> · no ACK after 4 attempts. Peer off, out of range, or different key.';
+        rec.result='FAILED';rec.attempts=4;state.bad++;state.airtime+=0.024;afterEvent();setTimeout(function(){state.emerg=null;applyMode()},reduce?0:5000)},reduce?0:1500)})();
+  }
+  function afterEvent(){
+    $('#evCount').textContent=state.ok+state.bad;$('#evOk').textContent=state.ok;$('#evBad').textContent=state.bad;
+    var v=Math.min(state.airtime,1);$('#gv').style.strokeDashoffset=251.3*(1-v);$('#gNum').innerHTML=v.toFixed(2)+'<small>%</small>';
+  }
+  return rec;
+}
+
+/* keywords */
+var WORDS=[['FIRE',16],['SOS',16],['STATUS',16],['CANCEL',16],['OK',15],['MAYDAY',13],['MEDIC',12],['HELP',8]];
+var acc=$('#acc');
+WORDS.forEach(function(w){var li=document.createElement('li');li.dataset.w=w[0];
+  li.innerHTML='<span>'+w[0]+'</span><span class="bar"><i class="'+(w[1]<13?'low':'')+'" style="width:'+(w[1]/16*100)+'%"></i></span><em>'+w[1]+'/16</em>';acc.appendChild(li)});
+function showDetection(word,conf){
+  word=String(word).toUpperCase();conf=conf||0.93;
+  var el=$('#kwWord');el.textContent=word;el.classList.remove('flick');void el.offsetWidth;el.classList.add('flick');
+  $('#kwConf').textContent=conf.toFixed(2);$('#kwRing').style.strokeDashoffset=289*(1-conf);
+  $$('#acc li').forEach(function(l){l.classList.toggle('hit',l.dataset.w===word)});
+}
+
+/* security demo */
+function typeLines(lines,i){i=i||0;if(i>=lines.length)return;var t=$('#term'),d=document.createElement('div');d.className=lines[i][0];d.textContent=lines[i][1];t.appendChild(d);t.scrollTop=t.scrollHeight;
+  setTimeout(function(){typeLines(lines,i+1)},reduce?0:650)}
+$('#btnAtk').addEventListener('click',function(){
+  var c=state.auth;
+  typeLines([['atk','$ attacker: capture packet  HELP ctr='+c],['atk','$ attacker: replay  HELP ctr='+c+' → Node B'],['rej','Node B: REJECTED · counter '+c+' ≤ last seen '+c+' (replay)'],
+   ['atk','$ attacker: forge packet with wrong key'],['rej','Node B: REJECTED · authentication tag mismatch'],['okk','Node B: alarm NOT raised · event logged']]);
+  setTimeout(function(){state.replay++;state.forged++;$('#sReplay').textContent=state.replay;$('#sForged').textContent=state.forged},reduce?0:2000);
+});
+
+/* csv */
+$('#btnCsv').addEventListener('click',function(){
+  var rows=['time,node,type,word,source,result,ack_ms,attempts'].concat(state.events.map(function(e){return [e.time,e.node,e.type,e.word,'"'+e.source+'"',e.result,e.ms,e.attempts].join(',')}));
+  var txt=rows.join('\n');
+  function fb(){var ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Copied '+(rows.length-1)+' rows')}catch(e){toast('Select and copy failed')}document.body.removeChild(ta)}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('Copied '+(rows.length-1)+' rows')},fb);else fb();
+});
+
+/* listen toggle */
+function listen(raw){$('#lsRaw').setAttribute('aria-pressed',raw);$('#lsEnh').setAttribute('aria-pressed',!raw);}
+$('#lsRaw').addEventListener('click',function(){listen(true)});$('#lsEnh').addEventListener('click',function(){listen(false)});
+
+/* ---------- canvases ---------- */
+function fit(cv){var r=cv.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);var w=Math.max(120,Math.round(r.width)),h=parseInt(cv.getAttribute('height'),10);cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);return {g:g,w:w,h:h}}
+var cvs={raw:fit($('#cvRaw')),enh:fit($('#cvEnh')),sp:fit($('#spark'))};
+window.addEventListener('resize',function(){cvs.raw=fit($('#cvRaw'));cvs.enh=fit($('#cvEnh'));cvs.sp=fit($('#spark'))});
+var T=0,env=0;
+function speech(t){return Math.max(0,Math.sin(t*1.7)*Math.sin(t*.43+1)+.15)}
+function noise(i,t){return Math.sin(i*12.9898+t*5)*43758.5453%1}
+function drawWave(o,kind,e){var g=o.g,w=o.w,h=o.h;g.clearRect(0,0,w,h);
+  g.strokeStyle='rgba(43,66,86,.5)';g.lineWidth=1;g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();
+  var col=kind==='raw'?'#ff8a5c':'#34e0c0';g.strokeStyle=col;g.shadowColor=col;g.shadowBlur=8;g.lineWidth=1.4;g.beginPath();
+  for(var x=0;x<w;x+=2){var tt=T-(w-x)*0.012,en=speech(tt)*e;
+    var v=kind==='raw'?(Math.sin(tt*40)*en*.5+(noise(x,Math.floor(T*20))*.6)*(0.45+.2*Math.sin(tt*3)))*0.9:(Math.sin(tt*40)*en*.62+Math.sin(tt*97)*en*.12+noise(x,Math.floor(T*20))*.03);
+    var y=h/2+v*(h*0.42);x?g.lineTo(x,y):g.moveTo(x,y)}
+  g.stroke();g.shadowBlur=0}
+var sp=[];for(var q=0;q<80;q++)sp.push(-52);
+function drawSpark(o){var g=o.g,w=o.w,h=o.h;g.clearRect(0,0,w,h);
+  var col=state.link==='GOOD'?'#34e0c0':state.link==='WEAK'?'#f2d14b':'#ff4d4d';
+  g.strokeStyle='rgba(43,66,86,.45)';g.lineWidth=1;for(var k=1;k<4;k++){g.beginPath();g.moveTo(0,h*k/4);g.lineTo(w,h*k/4);g.stroke()}
+  var grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,col+'55');grad.addColorStop(1,col+'00');
+  g.beginPath();sp.forEach(function(v,i){var x=i/(sp.length-1)*w,y=h-((v+95)/55)*h;i?g.lineTo(x,y):g.moveTo(x,y)});
+  var lastY=h-((sp[sp.length-1]+95)/55)*h;g.strokeStyle=col;g.lineWidth=1.6;g.shadowColor=col;g.shadowBlur=6;g.stroke();g.shadowBlur=0;
+  g.lineTo(w,h);g.lineTo(0,h);g.closePath();g.fillStyle=grad;g.fill();
+  g.beginPath();g.arc(w-2,lastY,3.5,0,6.3);g.fillStyle=col;g.fill();
+  g.fillStyle='#8196a8';g.font='10px IBM Plex Mono, monospace';g.fillText('Wi-Fi signal, last 20 s  '+Math.round(sp[sp.length-1])+' dBm',6,12)}
+setInterval(function(){var tgt=state.link==='GOOD'?-52:state.link==='WEAK'?-78:-93;var last=sp[sp.length-1];sp.shift();sp.push(last+(tgt-last)*.25+(Math.random()-.5)*(state.link==='GOOD'?2:6));drawSpark(cvs.sp)},250);
+var rawLvl=-11,enhLvl=-22;
+function frame(){T+=0.016;
+  var live=state.link!=='LOST';env+=((live?(state.liveEnv!=null?state.liveEnv:1):0)-env)*.06;
+  drawWave(cvs.raw,'raw',env);drawWave(cvs.enh,'enh',env);
+  var s=speech(T);rawLvl+=((live?-14+s*6:-90)-rawLvl)*.1;enhLvl+=((live?-30+s*10:-90)-enhLvl)*.1;
+  $('#rawDb').textContent=rawLvl<-80?'—':Math.round(rawLvl)+' dB';$('#enhDb').textContent=enhLvl<-80?'—':Math.round(enhLvl)+' dB';
+  if(!reduce)requestAnimationFrame(frame)}
+if(reduce){frame();drawSpark(cvs.sp)}else requestAnimationFrame(frame);
+
+/* ---------- scenarios ---------- */
+var SC={
+ normal:function(){setLink('GOOD')},
+ weak:function(){setLink('WEAK')},
+ lost:function(){setLink('LOST')},
+ keyword:function(){var w=['FIRE','MEDIC','MAYDAY'][Math.floor(Math.random()*3)],c=0.9+Math.random()*.09;showDetection(w,c);setTimeout(function(){pushEvent({node:'A',type:'KEYWORD',word:w,conf:c})},reduce?0:600)},
+ sos:function(){pushEvent({node:'B',type:'SOS',word:'SOS'})},
+ fall:function(){pushEvent({node:'A',type:'FALL',word:'FALL'})},
+ fail:function(){pushEvent({node:'A',type:'KEYWORD',word:'HELP',conf:.88,fail:true});showDetection('HELP',.88)}
+};
+var autoT=null;
+function setPressed(k){$$('.dock button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.sc===k?'true':'false')})}
+function stopAuto(){if(autoT){clearInterval(autoT);autoT=null}}
+$$('.dock button').forEach(function(b){b.addEventListener('click',function(){
+  var k=b.dataset.sc;
+  if(k==='auto'){ if(autoT){stopAuto();setPressed('normal');SC.normal();return}
+    setPressed('auto');var seq=['normal','keyword','weak','lost','keyword','sos','normal','fall','fail'],i=0;
+    (function go(){SC[seq[i%seq.length]]();i++})();autoT=setInterval(go,reduce?3000:7000);return}
+  stopAuto();SC[k]();if(k==='normal'||k==='weak'||k==='lost')setPressed(k);else{setPressed(k);setTimeout(function(){setPressed(state.link==='GOOD'?'normal':state.link==='WEAK'?'weak':'lost')},1200)}
+})});
+
+/* integration surface for real telemetry */
+window.SANKET_UI={setLink:setLink,pushEvent:pushEvent,showDetection:showDetection,
+  ingest:function(m){if(!m)return;if(m.type==='link')setLink(m.state);else if(m.type==='event')pushEvent(m);else if(m.type==='keyword')showDetection(m.word,m.conf)}};
+
+/* opening frame: a few seeded rows so the log is not empty */
+var nodeWifi={},tele={};
+function nodeTele(m){
+  var L=m.node==='B'?'B':'A',w=m.wifi||'—';state.lastBeat[L]=Date.now();nodeWifi[L]=w;
+  var el=$('#n'+L+'link');el.textContent=w+(m.fallback?' · fallback':'');el.className=w==='GOOD'?'good':w==='WEAK'?'warn':'bad';
+  var lr=$('#n'+L+'lora');lr.textContent=m.lora_ok?'OK · listening':'NOT RESPONDING';lr.className=m.lora_ok?'good':'bad';
+  var fs=$('#n'+L+'fall');if(m.mpu){fs.textContent='MPU6050 · '+m.fall;fs.className='good'}else{fs.textContent='not fitted / not found';fs.className='warn'}
+  var bt=$('#n'+L+'bat');bt.className='';bt.textContent=m.battery!=null?m.battery.toFixed(2)+' V':'not measured';
+  var order={GOOD:0,WEAK:1,LOST:2},worst='GOOD';
+  Object.keys(nodeWifi).forEach(function(k){var v=nodeWifi[k];if(order[v]!=null&&order[v]>order[worst])worst=v});
+  if(worst!==state.link)setLink(worst);
+  if(m.rssi)$('#rssiV').textContent=Math.round(m.rssi)+' dBm'+(m.snr!=null?' · SNR '+m.snr+' dB':'');
+  tele[L]=m;var rx=0,fo=0,rp=0;
+  Object.keys(tele).forEach(function(k){rx+=tele[k].rx_good||0;fo+=tele[k].auth_rej||0;rp+=tele[k].replay_rej||0});
+  $('#sAuth').textContent=rx.toLocaleString('en-US');state.forged=fo;state.replay=rp;$('#sForged').textContent=fo;$('#sReplay').textContent=rp;
+  state.liveEnv=Math.max(0.06,Math.min(1,(m.mic_peak||0)/9000));
+}
+window.SANKET_UI.ingest=function(m){if(!m)return;
+  if(m.type==='telemetry')nodeTele(m);
+  else if(m.type==='link')setLink(m.state);
+  else if(m.type==='event'){if(m.node)state.lastBeat[m.node]=Date.now();var e2={};for(var k in m)e2[k]=m[k];e2.type=m.etype||'KEYWORD';pushEvent(e2)}
+  else if(m.type==='keyword')showDetection(m.word,m.conf);
+  else if(m.type==='rssi'){$('#rssiV').textContent=Math.round(m.dbm)+' dBm'}
+  else if(m.type==='sec'){if(m.kind==='forged'){state.forged++;$('#sForged').textContent=state.forged}else{state.replay++;$('#sReplay').textContent=state.replay}logLine(m.kind,m.msg||'rejected')}};
+function goLive(){
+  var h=location.hostname;
+  if(!(location.protocol==='http:'&&(h==='localhost'||h==='127.0.0.1'||/^192\.168\.|^10\./.test(h))))return false;
+  body.setAttribute('data-live','1');
+  ['A','B'].forEach(function(L){['link','lora','fall','bat'].forEach(function(f){var e=$('#n'+L+f);if(e){e.textContent='waiting for telemetry…';e.className='warn'}})});
+  $$('.dock button').forEach(function(b){b.style.display='none'});
+  var tag=$('.dock .tag');tag.textContent='LIVE · connecting to relay…';tag.style.color='var(--teal)';
+  state.auth=0;state.airtime=0;$('#sAuth').textContent='0';$('#gv').style.strokeDashoffset=251.3;$('#gNum').innerHTML='0.00<small>%</small>';
+  $('#kwWord').textContent='LISTENING';$('#kwConf').textContent='—';$('#kwRing').style.strokeDashoffset=289;
+  $('#feed').innerHTML='<li class="empty">Waiting for the first live alert…</li>';
+  $('#term').textContent='$ live · waiting for security events';
+  var es=new EventSource('/events');
+  es.onopen=function(){tag.textContent='LIVE · relay connected';};
+  es.onerror=function(){tag.textContent='LIVE · relay disconnected, retrying…';tag.style.color='var(--red)'};
+  es.onmessage=function(ev){tag.style.color='var(--teal)';try{window.SANKET_UI.ingest(JSON.parse(ev.data))}catch(x){}};
+  return true;
+}
+if(!goLive()){setLink('GOOD');showDetection('FIRE',0.93);}
+})();
+</script>

@@ -1,0 +1,11 @@
+numpy
+scipy
+cryptography
+onnx
+onnxruntime
+soundfile
+matplotlib
+pystoi
+sounddevice
+# PyTorch (CPU) is installed separately, see README step 2
+# pesq is optional (needs a C compiler on Windows): pip install pesq
